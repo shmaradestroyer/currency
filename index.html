@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Расчёт валют</title>
+<style>
+:root{--bg:#f3f4f8;--card:#fff;--ink:#14151a;--mute:#7b7f8e;--line:#e6e8ef;--acc:#14151a;--onacc:#fff;--accsoft:#ece8ff;--good:#14a76c;--field:#f3f4f8;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e0f14;--card:#181a22;--ink:#f2f3f7;--mute:#8b8fa0;--line:#262936;--acc:#f2f3f7;--onacc:#0e0f14;--accsoft:#2a2450;--good:#3ddc97;--field:#0e0f14;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e0f14;--card:#181a22;--ink:#f2f3f7;--mute:#8b8fa0;--line:#262936;--acc:#f2f3f7;--onacc:#0e0f14;--accsoft:#2a2450;--good:#3ddc97;--field:#0e0f14;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"SF Pro Display","Inter","Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:460px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:28px;font-weight:700;letter-spacing:-.02em;margin:8px 4px 4px}
+.sub{color:var(--mute);font-size:14px;margin:0 4px 20px}
+.card{background:var(--card);border-radius:24px;padding:18px;margin-bottom:12px}
+.lbl{font-size:13px;color:var(--mute);margin-bottom:8px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;margin-bottom:16px}
+.chip{border:0;background:var(--field);color:var(--ink);font:inherit;font-size:15px;padding:10px 16px;border-radius:999px;white-space:nowrap;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--acc);color:var(--onacc)}
+.amount{display:flex;align-items:baseline;gap:6px}
+input{font:inherit;color:var(--ink);background:var(--field);border:1.5px solid transparent;border-radius:14px;padding:12px 14px;width:100%;font-size:16px}
+input:focus{outline:none;border-color:var(--acc)}
+.big{font-size:34px;font-weight:700;letter-spacing:-.02em;background:transparent;padding:0;border:0;border-radius:0}
+.big:focus{border:0}
+.unit{font-size:20px;color:var(--mute)}
+h2{font-size:18px;margin:24px 4px 12px;font-weight:650}
+.res{position:relative}
+.res.best{background:var(--acc);color:var(--onacc)}
+.res.best .mute{color:var(--onacc);opacity:.7}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.name{font-size:16px;font-weight:600}
+.mute{color:var(--mute);font-size:13px;margin-top:2px}
+.val{font-size:24px;font-weight:700;letter-spacing:-.02em;text-align:right;white-space:nowrap;flex-shrink:0}
+.tag{display:inline-block;font-size:12px;padding:4px 10px;border-radius:999px;background:rgba(127,127,127,.28);margin-top:10px}
+.diff{font-size:13px;margin-top:10px;color:var(--mute)}
+.res.best .diff{color:var(--onacc)}.tag{font-weight:600}
+details{margin-top:12px}
+summary{font-size:14px;color:var(--acc);cursor:pointer;list-style:none;padding:6px 0}
+.res.best summary{color:var(--onacc)}
+summary::-webkit-details-marker{display:none}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 10px;margin-top:10px}
+.grid>div{display:flex;flex-direction:column;justify-content:space-between;gap:6px;min-width:0}
+.grid label{font-size:12px;line-height:1.3;color:var(--mute);display:block}
+.res.best .grid label{color:var(--onacc);opacity:.7}
+.res.best input{background:rgba(127,127,127,.25);color:var(--onacc)}
+.places{margin-top:4px}.pl>div:first-child{min-width:0}.pl{padding:12px 0;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;font-size:14px}
+.pl .a{color:var(--mute);font-size:12px;margin-top:2px}.pl .r{font-weight:650;text-align:right;white-space:nowrap}
+.pl .lk{display:flex;gap:14px;margin-top:6px;font-size:13px}.pl .lk a{color:var(--acc);text-decoration:none}
+.res.best .pl{border-color:rgba(127,127,127,.4)}.res.best .pl .a{color:var(--onacc);opacity:.7}.res.best .pl .lk a{color:var(--onacc)}
+.seg{display:flex;gap:6px;margin-bottom:12px}.seg .chip{flex:1;min-width:0;padding:10px 2px;font-size:13px;text-align:center;white-space:nowrap}
+.picker{position:relative;margin-bottom:10px}.picker input{background:var(--card);font-size:17px;padding:14px 16px;border-radius:16px}
+.list{position:absolute;left:0;right:0;top:100%;margin-top:6px;background:var(--card);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.2);z-index:5;overflow:hidden}
+.opt{display:flex;justify-content:space-between;width:100%;text-align:left;background:none;border:0;color:var(--ink);font:inherit;font-size:16px;padding:14px 16px;cursor:pointer}
+.opt:hover{background:var(--field)}.empty{padding:14px 16px;color:var(--mute);font-size:14px}
+.note{font-size:12px;color:var(--mute);margin:16px 4px 0;line-height:1.5}
+</style>
+</head>
+<body>
+<main>
+<h1>Расчёт валют</h1>
+<p class="sub">Где выгоднее взять деньги на поездку</p>
+<div class="card" style="padding:14px 18px"><div class="lbl" style="margin:0 0 6px"><span id="stamp">Курсы СИА.RU на 28.12.2026, лучшая продажа в Иркутске</span></div><div id="rt" style="display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;font-size:17px;font-weight:650"><span>USD 82,50 ₽</span><span>EUR 89,93 ₽</span><span>THB 2,60 ₽</span><span>CNY 12,47 ₽</span></div></div>
+
+<div class="lbl" style="margin-left:4px">1. Выберите страну</div>
+<div class="picker"><input id="q" placeholder="Начните вводить страну" autocomplete="off"><div class="list" id="list" hidden></div></div>
+
+<div id="step2" hidden>
+<div class="lbl" style="margin-left:4px">2. Сколько рублей берёте с собой</div>
+<div class="card">
+  <div class="amount"><input class="big" id="rub" inputmode="numeric" value="" placeholder="100 000"><span class="unit">₽</span></div>
+</div></div>
+
+<div id="step3" hidden>
+<div class="lbl" style="margin:4px 4px 8px">3. Варианты</div>
+<div class="seg" id="rnd"><button class="chip" data-r="exact" aria-pressed="false">Точная сумма</button><button class="chip" data-r="down" aria-pressed="true">Купюры вниз</button><button class="chip" data-r="up" aria-pressed="false">Купюры вверх</button></div>
+<div class="lbl" style="margin:0 4px 12px;font-size:12px">Купюрами: доллары и евро по 100, баты по 1000</div>
+<div id="results"></div>
+<p class="note">Курсы USD, EUR, THB и CNY в Иркутске взяты с СИА.RU на 28.12.2026. Остальные курсы условные: вставьте свои из банка, обменника или приложения. Результат — это сколько местной валюты вы получите на руки.</p></div>
+</main>
+
+<script>
+const COUNTRIES={
+ TH:{name:'Таиланд',alias:'thailand тайланд пхукет паттайя самуи thb бат',cur:'THB',scen:[
+  {id:'usd',type:'via',title:'Доллары, обмен на месте',via:'USD',buy:82.5,sell:34.5,buyL:'Продажа USD в Иркутске, ₽ (СИА)',sellL:'Курс USD→THB на месте'},
+  {id:'direct',type:'direct',title:'Баты дома',rate:2.6,lot:1000,rateL:'Продажа THB в Иркутске, ₽ (СИА)'},
+  {id:'atm',type:'atm',title:'Карта Россельхозбанка',rate:2.5,rateL:'Курс карты, ₽ за 1 THB',bank:1.5,min:250,atm:250,limit:30000}]},
+ CN:{name:'Китай',alias:'china китай юань cny',cur:'CNY',scen:[
+  {id:'usd',type:'via',title:'Доллары, обмен на месте',via:'USD',buy:82.5,sell:6.7,buyL:'Продажа USD в Иркутске, ₽ (СИА)',sellL:'Курс USD→CNY на месте'},
+  {id:'direct',type:'direct',title:'Юани дома',rate:12.47,rateL:'Продажа CNY в Иркутске, ₽ (СИА)'},
+  {id:'atm',type:'atm',title:'Карта Россельхозбанка',rate:12.8,rateL:'Курс карты, ₽ за 1 CNY',bank:1.5,min:250,atm:0,limit:5000}]},
+ ID:{name:'Бали (Индонезия)',alias:'bali бали индонезия indonesia idr рупии',cur:'IDR',scen:[
+  {id:'usd',type:'via',title:'Доллары, обмен на месте',via:'USD',buy:82.5,sell:16500,buyL:'Продажа USD в Иркутске, ₽ (СИА)',sellL:'Курс USD→IDR на месте'},
+  {id:'atm',type:'atm',title:'Карта Россельхозбанка',rate:0.0052,rateL:'Курс карты, ₽ за 1 IDR',bank:1.5,min:250,atm:50000,limit:3000000}]},
+ TR:{name:'Турция',alias:'turkey турция try лира анталья',cur:'TRY',scen:[
+  {id:'usd',type:'via',title:'Доллары, обмен на месте',via:'USD',buy:82.5,sell:42,buyL:'Продажа USD в Иркутске, ₽ (СИА)',sellL:'Курс USD→TRY на месте'},
+  {id:'eur',type:'via',title:'Евро, обмен на месте',via:'EUR',buy:89.93,sell:46,buyL:'Продажа EUR в Иркутске, ₽ (СИА)',sellL:'Курс EUR→TRY на месте'},
+  ]},
+ AE:{name:'ОАЭ',alias:'uae оаэ эмираты дубай aed дирхам',cur:'AED',scen:[
+  {id:'usd',type:'via',title:'Доллары, обмен на месте',via:'USD',buy:82.5,sell:3.67,buyL:'Продажа USD в Иркутске, ₽ (СИА)',sellL:'Курс USD→AED на месте'},
+  {id:'direct',type:'direct',title:'Дирхамы дома',rate:22.5,rateL:'Цена 1 AED дома, ₽'}]},
+ VN:{name:'Вьетнам',alias:'vietnam вьетнам vnd донг нячанг',cur:'VND',scen:[
+  {id:'usd',type:'via',title:'Доллары, обмен на месте',via:'USD',buy:82.5,sell:25300,buyL:'Продажа USD в Иркутске, ₽ (СИА)',sellL:'Курс USD→VND на месте'},
+  {id:'atm',type:'atm',title:'Карта Россельхозбанка',rate:0.0032,rateL:'Курс карты, ₽ за 1 VND',bank:1.5,min:250,atm:50000,limit:3000000}]}
+};
+const PLACES={
+ USD:[{b:'Реалист Банк',a:'Октябрьской революции, 5',r:82.5,t:'15:50'},{b:'ПСБ',a:'Халтурина, 7',r:83.94,t:'16:12'},{b:'Цифра банк',a:'Киевская, 2',r:84,t:'15:45'},{b:'Солид Банк',a:'Декабрьских Событий, 105а',r:84.05,t:'14:30'},{b:'Ланта-Банк',a:'Гагарина бульвар, 38',r:84.1,t:'10:00'}],
+ THB:[{b:'Совкомбанк',a:'Декабрьских Событий, 103',r:2.6,t:'06:40'},{b:'Банк Приморье',a:'Дзержинского, 20/1',r:2.62,t:'12:12'},{b:'Авангард',a:'Дзержинского, 20',r:2.64,t:'09:32'},{b:'Солид Банк',a:'Декабрьских Событий, 105а',r:2.64,t:'09:30'}]};
+function places(s){const cur=s.type==='via'?s.via:s.type==='direct'?COUNTRIES[code].cur:null,p=cur&&PLACES[cur];if(!p)return'';
+ const L=a=>encodeURIComponent('Иркутск, '+a);
+ return `<details><summary>Где обменять ${cur}</summary><div class="places">${p.map(x=>`<div class="pl"><div><div>${x.b}</div><div class="a">${x.a}, обновлено ${x.t}</div><div class="lk"><a target="_blank" rel="noopener" href="https://2gis.ru/irkutsk/search/${L(x.b+' '+x.a)}">Маршрут в 2ГИС</a><a target="_blank" rel="noopener" href="https://yandex.ru/maps/?text=${L(x.b+' '+x.a)}">Яндекс Карты</a></div></div><div class="r">${x.r.toFixed(2).replace('.',',')} ₽</div></div>`).join('')}<div class="a" style="padding-top:8px;font-size:12px;opacity:.8">Данные СИА.RU, ${window.STAMP||"28.12.2026"}. Курс могут изменить, уточняйте перед поездкой.</div></div></details>`}
+const SYM={THB:'฿',CNY:'¥',IDR:'Rp',TRY:'₺',AED:'AED',VND:'₫',USD:'$',EUR:'€'};
+const sy=c=>SYM[c]||c;
+function titleOf(s){const loc=sy(COUNTRIES[code].cur);return s.type==='via'?`₽ → ${sy(s.via)} → ${loc}`:s.type==='direct'?`₽ → ${loc}`:'💳 '+s.title}
+let code=null, vals={}, round='down';
+const $=id=>document.getElementById(id);
+const fmt=(n,d=0)=>n.toLocaleString('ru-RU',{maximumFractionDigits:d});
+
+function init(c){code=c;vals={};if($('q'))$('q').value=COUNTRIES[c].name;const st=$('step2');if(st.hidden){st.hidden=false;$('rub').focus()}COUNTRIES[c].scen.forEach(s=>{vals[s.id]={...s}});drawChips();drawResults()}
+function drawChips(){return;$('countries').innerHTML=Object.entries(COUNTRIES).map(([k,v])=>`<button class="chip" aria-pressed="${k===code}" data-c="${k}">${v.name}</button>`).join('');
+ document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>init(b.dataset.c))}
+
+function calc(s,rub){
+ if(s.type==='via'&&round==='exact'){const ex=rub/s.buy;return {local:ex*s.sell,sub:`${fmt(ex)} ${s.via} = ${fmt(rub)} ₽`,alt:''}}
+ if(s.type==='via'){const ex=rub/s.buy,lo=Math.floor(ex/100)*100,hi=lo+100,up=round==='up'||!lo,amt=up?hi:lo,cost=amt*s.buy,alt=up?lo:hi;
+  return {local:amt*s.sell,sub:`${fmt(amt)} ${s.via} = ${fmt(cost)} ₽, ${up?'на '+fmt(cost-rub)+' ₽ больше суммы':'остаток '+fmt(rub-cost)+' ₽'}`,alt:alt>0?`или ${fmt(alt)} ${s.via} = ${fmt(alt*s.buy)} ₽`:''}}
+ if(s.type==='direct'){if(!s.lot||round==='exact')return {local:rub/s.rate,sub:round==='exact'?`${fmt(rub/s.rate)} ${COUNTRIES[code].cur} = ${fmt(rub)} ₽`:'Одна конвертация',alt:''};const cu=COUNTRIES[code].cur,ex=rub/s.rate,lo=Math.floor(ex/s.lot)*s.lot,hi=lo+s.lot,up=round==='up'||!lo,amt=up?hi:lo,cost=amt*s.rate,alt=up?lo:hi;return {local:amt,sub:`${fmt(amt)} ${cu} = ${fmt(cost)} ₽, ${up?'на '+fmt(cost-rub)+' ₽ больше суммы':'остаток '+fmt(rub-cost)+' ₽'}`,alt:alt>0?`или ${fmt(alt)} ${cu} = ${fmt(alt*s.rate)} ₽`:''}}
+ const n=Math.max(1,Math.ceil(rub/s.rate/s.limit)), per=rub/n, fee=n*Math.max(per*s.bank/100,s.min||0), est=(rub-fee)/s.rate;
+ return {local:Math.max(0,est-n*s.atm),sub:`${n} ${n===1?'снятие':n<5?'снятия':'снятий'}, комиссии учтены (≈${fmt(fee)} ₽ банку)`}
+}
+function fields(s){
+ const f=(k,l)=>`<div><label>${l}</label><input inputmode="decimal" data-s="${s.id}" data-k="${k}" value="${s[k]}"></div>`;
+ if(s.type==='via')return f('buy',s.buyL)+f('sell',s.sellL);
+ if(s.type==='direct')return f('rate',s.rateL);
+ return f('rate',s.rateL)+f('bank','Комиссия банка, %')+f('min','Минимум за снятие, ₽')+f('atm','Комиссия банкомата, в местной валюте')+f('limit','Лимит за снятие')+'<div style="grid-column:1/3;font-size:12px;opacity:.75">Тариф уточните в приложении РСХБ. Курс карты считается через юань.</div>';
+}
+function drawResults(){
+ const root=$('results');root.innerHTML='';
+ Object.values(vals).forEach(s=>{
+  const d=document.createElement('div');d.className='card res';d.dataset.id=s.id;
+  d.innerHTML=`<div class="top"><div><div class="name">${titleOf(s)}</div><div class="mute sub2"></div></div><div class="val"></div></div><div class="diff"></div>
+  <details><summary>Изменить курсы</summary><div class="grid">${fields(s)}</div></details>${places(s)}`;
+  root.appendChild(d)});
+ root.querySelectorAll('input').forEach(i=>i.oninput=()=>{vals[i.dataset.s][i.dataset.k]=parseFloat(i.value.replace(',','.'))||0;update()});
+ update();
+}
+function update(){
+ const rub=parseFloat($('rub').value.replace(/\s/g,'').replace(',','.'))||0;$('step3').hidden=!(code&&rub>0);if(!code||rub<=0)return;const cur=COUNTRIES[code].cur;
+ const rows=Object.values(vals).map(s=>({s,r:calc(s,rub)}));
+ const max=Math.max(...rows.map(x=>x.r.local));
+ rows.sort((a,b)=>b.r.local-a.r.local);
+ const root=$('results');
+ rows.forEach(({s,r},i)=>{
+  const el=root.querySelector(`[data-id="${s.id}"]`);root.appendChild(el);
+  el.classList.toggle('best',i===0&&rows.length>1);
+  el.querySelector('.sub2').innerHTML=r.sub+(r.alt?'<br>'+r.alt:'');
+  el.querySelector('.val').textContent=fmt(r.local)+' '+cur;
+  const lost=max-r.local, lostRub=max>0?lost*rub/max:0;
+  let t=i===0?'<span class="tag">Выгоднее всего</span>':`−${fmt(lost)} ${cur} к лучшему · ≈${fmt(lostRub)} ₽`;
+  const dv=el.querySelector('.diff');dv.innerHTML=t;
+ });
+}
+const q=$('q'),list=$('list');
+function showList(all){const t=all?'':q.value.trim().toLowerCase();
+ const m=Object.entries(COUNTRIES).filter(([k,v])=>!t||(v.name+' '+(v.alias||'')+' '+v.cur).toLowerCase().includes(t));
+ list.innerHTML=m.length?m.map(([k,v])=>`<button class="opt" data-c="${k}">${v.name} <span style="color:var(--mute)">${v.cur}</span></button>`).join(''):'<div class="empty">Такой страны пока нет в списке</div>';
+ list.hidden=false;
+ list.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{init(b.dataset.c);list.hidden=true;q.blur()})}
+q.onfocus=()=>{q.select();showList(true)};
+q.oninput=()=>showList(false);
+document.addEventListener('click',e=>{if(!e.target.closest('.picker')){list.hidden=true;q.value=code?COUNTRIES[code].name:''}});
+document.querySelectorAll('#rnd .chip').forEach(b=>b.onclick=()=>{round=b.dataset.r;document.querySelectorAll('#rnd .chip').forEach(x=>x.setAttribute('aria-pressed',x===b));update()});
+const rubEl=$('rub');
+rubEl.oninput=()=>{const pos=rubEl.selectionStart,before=rubEl.value.slice(0,pos).replace(/\D/g,'').length,d=rubEl.value.replace(/\D/g,'').slice(0,12);
+ rubEl.value=d?Number(d).toLocaleString('ru-RU'):'';
+ let n=0,i=0;for(;i<rubEl.value.length&&n<before;i++){if(/\d/.test(rubEl.value[i]))n++}
+ rubEl.setSelectionRange(i,i);update()};
+function applyRates(R){
+ Object.values(COUNTRIES).forEach(c=>c.scen.forEach(s=>{
+  if(s.type==='via'&&R.home[s.via])s.buy=R.home[s.via].sale;
+  if(s.type==='direct'&&R.home[c.cur])s.rate=R.home[c.cur].sale;
+  if(s.type==='via'&&R.abroad&&R.abroad[c.cur]&&R.abroad[c.cur][s.via])s.sell=R.abroad[c.cur][s.via];
+ }));
+ Object.assign(PLACES,R.places||{});
+ const d=new Date(R.updated);window.STAMP='обновлено '+d.toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+ $('stamp').textContent='Курсы СИА.RU, '+window.STAMP+', лучшая продажа в Иркутске';
+ $('rt').innerHTML=['USD','EUR','THB','CNY'].filter(k=>R.home[k]).map(k=>`<span>${k} ${R.home[k].sale.toFixed(2).replace('.',',')} ₽</span>`).join('');
+}
+fetch('data/rates.json',{cache:'no-store'}).then(r=>r.json()).then(R=>{applyRates(R);if(code)init(code)}).catch(()=>{});
+$('step2').hidden=true;
+</script>
+</body>
+</html>
