@@ -72,7 +72,12 @@ main>.card .lbl{margin:0!important}
 .res.best .val{font-size:34px}.big{font-size:40px}
 .seg{max-width:520px}
 }
+#map{height:420px;border-radius:24px;overflow:hidden;z-index:0}
+.leaflet-popup-content{font:14px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;color:#14151a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.9)}}
+:root[data-theme="dark"] .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.9)}
 </style>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 </head>
 <body>
 <main>
@@ -97,9 +102,11 @@ main>.card .lbl{margin:0!important}
 <div class="seg" id="rnd"><button class="chip" data-r="exact" aria-pressed="false">Точная сумма</button><button class="chip" data-r="down" aria-pressed="true">Купюры вниз</button><button class="chip" data-r="up" aria-pressed="false">Купюры вверх</button></div>
 <div class="lbl" style="margin:0 4px 12px;font-size:12px">Купюрами: доллары и евро по 100, баты по 1000</div>
 <div id="results"></div>
+<div id="mapbox" hidden><div class="lbl" style="margin:24px 4px 8px">Карта обменников в Иркутске</div><div class="seg" id="mapchips" style="max-width:240px"></div><div id="map"></div></div>
 <p class="note">Курсы USD, EUR, THB и CNY в Иркутске взяты с СИА.RU на 28.12.2026. Остальные курсы условные: вставьте свои из банка, обменника или приложения. Результат — это сколько местной валюты вы получите на руки.</p></div>
 </main>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 const COUNTRIES={
  TH:{name:'Таиланд',alias:'thailand тайланд пхукет паттайя самуи thb бат',cur:'THB',scen:[
@@ -166,7 +173,7 @@ function drawResults(){
  update();
 }
 function update(){
- const rub=parseFloat($('rub').value.replace(/\s/g,'').replace(',','.'))||0;$('step3').hidden=!(code&&rub>0);$('hint').hidden=!$('step3').hidden;if(!code||rub<=0)return;const cur=COUNTRIES[code].cur;
+ const rub=parseFloat($('rub').value.replace(/\s/g,'').replace(',','.'))||0;$('step3').hidden=!(code&&rub>0);$('hint').hidden=!$('step3').hidden;if(!code||rub<=0)return;if(!window.MAPDONE){window.MAPDONE=true;try{drawMap()}catch(e){}}const cur=COUNTRIES[code].cur;
  const rows=Object.values(vals).map(s=>({s,r:calc(s,rub)}));
  const max=Math.max(...rows.map(x=>x.r.local));
  rows.sort((a,b)=>b.r.local-a.r.local);
@@ -196,6 +203,19 @@ rubEl.oninput=()=>{const pos=rubEl.selectionStart,before=rubEl.value.slice(0,pos
  rubEl.value=d?Number(d).toLocaleString('ru-RU'):'';
  let n=0,i=0;for(;i<rubEl.value.length&&n<before;i++){if(/\d/.test(rubEl.value[i]))n++}
  rubEl.setSelectionRange(i,i);update()};
+let MAP=null,LAYER=null,MCUR='USD';
+function drawMap(){const D=window.MAPDATA||{},keys=Object.keys(D).filter(k=>D[k]&&D[k].length),box=$('mapbox');
+ if(!keys.length||typeof L==='undefined'){box.hidden=true;return}
+ box.hidden=false;if(!D[MCUR]||!D[MCUR].length)MCUR=keys[0];
+ $('mapchips').innerHTML=keys.map(k=>`<button class="chip" data-m="${k}" aria-pressed="${k===MCUR}">${k}</button>`).join('');
+ document.querySelectorAll('#mapchips .chip').forEach(b=>b.onclick=()=>{MCUR=b.dataset.m;drawMap()});
+ if(!MAP){MAP=L.map('map',{scrollWheelZoom:false}).setView([52.289,104.28],12);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(MAP);LAYER=L.layerGroup().addTo(MAP)}
+ LAYER.clearLayers();const pts=D[MCUR],best=Math.min(...pts.map(p=>p.r));
+ pts.forEach(p=>{const b=p.r===best,q=encodeURIComponent('Иркутск, '+p.b);
+  L.circleMarker([p.lat,p.lon],{radius:b?11:8,weight:2,color:b?'#14a76c':'#6b7280',fillColor:b?'#14a76c':'#9ca3af',fillOpacity:.9}).addTo(LAYER)
+   .bindPopup(`<b>${p.b}</b><br>${p.r.toFixed(2).replace('.',',')} ₽, обновлено ${p.t}${b?' · лучший курс':''}<br><a target="_blank" rel="noopener" href="https://2gis.ru/irkutsk/search/${q}">Маршрут в 2ГИС</a> · <a target="_blank" rel="noopener" href="https://yandex.ru/maps/?text=${q}">Яндекс Карты</a>`)});
+ MAP.invalidateSize();MAP.fitBounds(pts.map(p=>[p.lat,p.lon]),{padding:[30,30],maxZoom:15});
+}
 function abroadList(s){const cur=COUNTRIES[code].cur,A=window.ABROAD||{},l=s.type==='via'&&A[cur]&&A[cur][s.via];if(!l||!l.length)return'';
  const f=n=>Number(n).toFixed(2).replace('.',',');
  const rows=[...l].sort((a,b)=>b.rate-a.rate).map((x,i)=>`<div class="pl"><div><div>${x.name}${i===0&&l.length>1?' · лучший курс':''}</div><div class="a">${(x.notes||[]).length?'Номиналы: '+x.notes.slice(0,5).map(n=>`${n.d} — ${f(n.r)}`).join(' · '):''}</div><div class="lk">${x.url?`<a target="_blank" rel="noopener" href="${x.url}">Сайт обменника</a>`:''}</div></div><div class="r">${f(x.rate)} ${sy(cur)}</div></div>`).join('');
@@ -206,7 +226,7 @@ function applyRates(R){
   if(s.type==='direct'&&R.home[c.cur])s.rate=R.home[c.cur].sale;
   if(s.type==='via'&&R.abroad&&R.abroad[c.cur]&&R.abroad[c.cur][s.via])s.sell=R.abroad[c.cur][s.via];
  }));
- Object.assign(PLACES,R.places||{});window.ABROAD=R.abroad_detail?R.abroad_detail:{};
+ Object.assign(PLACES,R.places||{});window.ABROAD=R.abroad_detail?R.abroad_detail:{};window.MAPDATA=R.map||{};window.MAPDONE=false;
  const d=new Date(R.updated);window.STAMP='обновлено '+d.toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
  $('stamp').textContent='Курсы СИА.RU, '+window.STAMP+', лучшая продажа в Иркутске';
  $('rt').innerHTML=['USD','EUR','THB','CNY'].filter(k=>R.home[k]).map(k=>`<span>${k} ${R.home[k].sale.toFixed(2).replace('.',',')} ₽</span>`).join('');
