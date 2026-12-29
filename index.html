@@ -56,6 +56,22 @@ summary::-webkit-details-marker{display:none}
 .opt{display:flex;justify-content:space-between;width:100%;text-align:left;background:none;border:0;color:var(--ink);font:inherit;font-size:16px;padding:14px 16px;cursor:pointer}
 .opt:hover{background:var(--field)}.empty{padding:14px 16px;color:var(--mute);font-size:14px}
 .note{font-size:12px;color:var(--mute);margin:16px 4px 0;line-height:1.5}
+.hint{display:none}.hint[hidden]{display:none!important}
+@media (min-width:900px){
+main{max-width:1100px;display:grid;grid-template-columns:380px 1fr;column-gap:36px;align-items:start;padding:48px 32px 72px}
+main>h1,main>.sub,main>.card{grid-column:1/-1}
+h1{font-size:40px;margin-top:0}.sub{font-size:16px;margin-bottom:24px}
+main>.card{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:18px 24px;margin-bottom:28px}
+main>.card .lbl{margin:0!important}
+#rt{grid-template-columns:repeat(4,auto)!important;gap:6px 32px!important}
+.side{grid-column:1;grid-row:4;position:sticky;top:24px}
+#step3,.hint{grid-column:2;grid-row:4}
+.hint{display:flex;align-items:center;justify-content:center;min-height:240px;border:1.5px dashed var(--line);border-radius:24px;color:var(--mute);font-size:16px;text-align:center;padding:24px}
+#results{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+#results .card{margin-bottom:0}#results .res.best{grid-column:1/-1}
+.res.best .val{font-size:34px}.big{font-size:40px}
+.seg{max-width:520px}
+}
 </style>
 </head>
 <body>
@@ -64,6 +80,7 @@ summary::-webkit-details-marker{display:none}
 <p class="sub">Где выгоднее взять деньги на поездку</p>
 <div class="card" style="padding:14px 18px"><div class="lbl" style="margin:0 0 6px"><span id="stamp">Курсы СИА.RU на 28.12.2026, лучшая продажа в Иркутске</span></div><div id="rt" style="display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;font-size:17px;font-weight:650"><span>USD 82,50 ₽</span><span>EUR 89,93 ₽</span><span>THB 2,60 ₽</span><span>CNY 12,47 ₽</span></div></div>
 
+<div class="side">
 <div class="lbl" style="margin-left:4px">1. Выберите страну</div>
 <div class="picker"><input id="q" placeholder="Начните вводить страну" autocomplete="off"><div class="list" id="list" hidden></div></div>
 
@@ -72,7 +89,9 @@ summary::-webkit-details-marker{display:none}
 <div class="card">
   <div class="amount"><input class="big" id="rub" inputmode="numeric" value="" placeholder="100 000"><span class="unit">₽</span></div>
 </div></div>
+</div>
 
+<div class="hint" id="hint">Выберите страну и сумму, и здесь появятся варианты</div>
 <div id="step3" hidden>
 <div class="lbl" style="margin:4px 4px 8px">3. Варианты</div>
 <div class="seg" id="rnd"><button class="chip" data-r="exact" aria-pressed="false">Точная сумма</button><button class="chip" data-r="down" aria-pressed="true">Купюры вниз</button><button class="chip" data-r="up" aria-pressed="false">Купюры вверх</button></div>
@@ -147,7 +166,7 @@ function drawResults(){
  update();
 }
 function update(){
- const rub=parseFloat($('rub').value.replace(/\s/g,'').replace(',','.'))||0;$('step3').hidden=!(code&&rub>0);if(!code||rub<=0)return;const cur=COUNTRIES[code].cur;
+ const rub=parseFloat($('rub').value.replace(/\s/g,'').replace(',','.'))||0;$('step3').hidden=!(code&&rub>0);$('hint').hidden=!$('step3').hidden;if(!code||rub<=0)return;const cur=COUNTRIES[code].cur;
  const rows=Object.values(vals).map(s=>({s,r:calc(s,rub)}));
  const max=Math.max(...rows.map(x=>x.r.local));
  rows.sort((a,b)=>b.r.local-a.r.local);
