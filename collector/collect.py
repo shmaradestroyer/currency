@@ -77,8 +77,11 @@ def parse_thai(html):
         except ValueError:
             continue
         rows.setdefault(m.group(1), []).append((cells[1].replace(" ", ""), buy))
+    return rows
+
+def pick(r):
     # для USD берём купюры по 100, для остальных первую (самую крупную) строку
-    return {cur: next((b for d, b in r if d.startswith("100") or d.startswith("500-100")), r[0][1]) for cur, r in rows.items()}
+    return next((b for d, b in r if d.startswith("100") or d.startswith("500-100")), r[0][1])
 
 def collect_thai(data):
     detail, failed = {}, 0
@@ -91,9 +94,11 @@ def collect_thai(data):
             rates = parse_thai(resp.text)
             found = 0
             for cur, (lo, hi) in THAI_RANGE.items():
-                v = rates.get(cur)
+                r = rates.get(cur)
+                v = pick(r) if r else None
                 if v and lo <= v <= hi:
-                    detail.setdefault(cur, []).append({"name": name, "rate": v})
+                    notes = [{"d": d, "r": b} for d, b in r][:6]
+                    detail.setdefault(cur, []).append({"name": name, "rate": v, "url": url, "notes": notes})
                     found += 1
             if not found:
                 raise ValueError("курсы не распознаны")
