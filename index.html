@@ -129,7 +129,7 @@ const PLACES={
  THB:[{b:'Совкомбанк',a:'Декабрьских Событий, 103',r:2.6,t:'06:40'},{b:'Банк Приморье',a:'Дзержинского, 20/1',r:2.62,t:'12:12'},{b:'Авангард',a:'Дзержинского, 20',r:2.64,t:'09:32'},{b:'Солид Банк',a:'Декабрьских Событий, 105а',r:2.64,t:'09:30'}]};
 function places(s){const cur=s.type==='via'?s.via:s.type==='direct'?COUNTRIES[code].cur:null,p=cur&&PLACES[cur];if(!p)return'';
  const L=a=>encodeURIComponent('Иркутск, '+a);
- return `<details><summary>Где обменять ${cur}</summary><div class="places">${p.map(x=>`<div class="pl"><div><div>${x.b}</div><div class="a">${x.a}, обновлено ${x.t}</div><div class="lk"><a target="_blank" rel="noopener" href="https://2gis.ru/irkutsk/search/${L(x.b+' '+x.a)}">Маршрут в 2ГИС</a><a target="_blank" rel="noopener" href="https://yandex.ru/maps/?text=${L(x.b+' '+x.a)}">Яндекс Карты</a></div></div><div class="r">${x.r.toFixed(2).replace('.',',')} ₽</div></div>`).join('')}<div class="a" style="padding-top:8px;font-size:12px;opacity:.8">Данные СИА.RU, ${window.STAMP||"28.12.2026"}. Курс могут изменить, уточняйте перед поездкой.</div></div></details>`}
+ return `<details><summary>Где обменять ${cur} в Иркутске</summary><div class="places">${p.map(x=>`<div class="pl"><div><div>${x.b}</div><div class="a">${x.a}, обновлено ${x.t}</div><div class="lk"><a target="_blank" rel="noopener" href="https://2gis.ru/irkutsk/search/${L(x.b+' '+x.a)}">Маршрут в 2ГИС</a><a target="_blank" rel="noopener" href="https://yandex.ru/maps/?text=${L(x.b+' '+x.a)}">Яндекс Карты</a></div></div><div class="r">${x.r.toFixed(2).replace('.',',')} ₽</div></div>`).join('')}<div class="a" style="padding-top:8px;font-size:12px;opacity:.8">Данные СИА.RU, ${window.STAMP||"28.12.2026"}. Курс могут изменить, уточняйте перед поездкой.</div></div></details>`}
 const SYM={THB:'฿',CNY:'¥',IDR:'Rp',TRY:'₺',AED:'AED',VND:'₫',USD:'$',EUR:'€'};
 const sy=c=>SYM[c]||c;
 function titleOf(s){const loc=sy(COUNTRIES[code].cur);return s.type==='via'?`₽ → ${sy(s.via)} → ${loc}`:s.type==='direct'?`₽ → ${loc}`:'💳 '+s.title}
@@ -160,7 +160,7 @@ function drawResults(){
  Object.values(vals).forEach(s=>{
   const d=document.createElement('div');d.className='card res';d.dataset.id=s.id;
   d.innerHTML=`<div class="top"><div><div class="name">${titleOf(s)}</div><div class="mute sub2"></div></div><div class="val"></div></div><div class="diff"></div>
-  <details><summary>Изменить курсы</summary><div class="grid">${fields(s)}</div></details>${places(s)}`;
+  <details><summary>Изменить курсы</summary><div class="grid">${fields(s)}</div></details>${places(s)}${abroadList(s)}`;
   root.appendChild(d)});
  root.querySelectorAll('input').forEach(i=>i.oninput=()=>{vals[i.dataset.s][i.dataset.k]=parseFloat(i.value.replace(',','.'))||0;update()});
  update();
@@ -196,13 +196,17 @@ rubEl.oninput=()=>{const pos=rubEl.selectionStart,before=rubEl.value.slice(0,pos
  rubEl.value=d?Number(d).toLocaleString('ru-RU'):'';
  let n=0,i=0;for(;i<rubEl.value.length&&n<before;i++){if(/\d/.test(rubEl.value[i]))n++}
  rubEl.setSelectionRange(i,i);update()};
+function abroadList(s){const cur=COUNTRIES[code].cur,A=window.ABROAD||{},l=s.type==='via'&&A[cur]&&A[cur][s.via];if(!l||!l.length)return'';
+ const f=n=>Number(n).toFixed(2).replace('.',',');
+ const rows=[...l].sort((a,b)=>b.rate-a.rate).map((x,i)=>`<div class="pl"><div><div>${x.name}${i===0&&l.length>1?' · лучший курс':''}</div><div class="a">${(x.notes||[]).length?'Номиналы: '+x.notes.slice(0,5).map(n=>`${n.d} — ${f(n.r)}`).join(' · '):''}</div><div class="lk">${x.url?`<a target="_blank" rel="noopener" href="${x.url}">Сайт обменника</a>`:''}</div></div><div class="r">${f(x.rate)} ${sy(cur)}</div></div>`).join('');
+ return `<details><summary>Где обменять ${s.via} на месте</summary><div class="places">${rows}<div class="a" style="padding-top:8px;font-size:12px;opacity:.8">Курс за купюры по 100 ${s.via}, мелкие обменивают хуже. В отделениях курс может отличаться, уточняйте на месте. ${window.STAMP||''}</div></div></details>`}
 function applyRates(R){
  Object.values(COUNTRIES).forEach(c=>c.scen.forEach(s=>{
   if(s.type==='via'&&R.home[s.via])s.buy=R.home[s.via].sale;
   if(s.type==='direct'&&R.home[c.cur])s.rate=R.home[c.cur].sale;
   if(s.type==='via'&&R.abroad&&R.abroad[c.cur]&&R.abroad[c.cur][s.via])s.sell=R.abroad[c.cur][s.via];
  }));
- Object.assign(PLACES,R.places||{});
+ Object.assign(PLACES,R.places||{});window.ABROAD=R.abroad_detail?R.abroad_detail:{};
  const d=new Date(R.updated);window.STAMP='обновлено '+d.toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
  $('stamp').textContent='Курсы СИА.RU, '+window.STAMP+', лучшая продажа в Иркутске';
  $('rt').innerHTML=['USD','EUR','THB','CNY'].filter(k=>R.home[k]).map(k=>`<span>${k} ${R.home[k].sale.toFixed(2).replace('.',',')} ₽</span>`).join('');
