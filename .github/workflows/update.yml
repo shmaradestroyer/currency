@@ -1,10 +1,13 @@
 name: update-rates
 on:
   schedule:
-     - cron: "0 0-3,10 * * *"
+    - cron: "0 0-3,10 * * *"
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: update-rates
+  cancel-in-progress: false
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -20,5 +23,5 @@ jobs:
         run: |
           git config user.name "rates-bot"
           git config user.email "bot@users.noreply.github.com"
-          git add data/rates.json
-          git diff --cached --quiet || (git commit -m "update rates" && git push)
+          git add data/rates.json data/geo.json
+          git diff --cached --quiet || (git commit -m "update rates" && git pull --rebase -X theirs && git push)
