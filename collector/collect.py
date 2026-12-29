@@ -25,19 +25,38 @@ THAI_RANGE = {"USD": (25, 45), "EUR": (30, 55)}  # допустимый курс
 NUM = re.compile(r"\d+[.,]\d+")
 TIME = re.compile(r"\b\d{1,2}:\d{2}\b")
 
-def parse(html, lot):
-    soup = BeautifulSoup(html, "html.parser")
+def clean_name(blob):
+    blob = re.split(r"erid:\S+|Реклама\.?", blob)[-1]
+    blob = re.split(r"(?:закрыто|открыто|круглосуточно|до \d{1,2}:\d{2})", blob)[0]
+    for _ in range(3):
+        blob = re.sub(r"\([^()]*\)", "", blob)
+    blob = re.sub(r"\+7[\d\s\-()]{9,}|8[\s-]?\(?\d{3,4}\)?[\d\s\-]{5,}|\(\d{3,5}\)[\d\s\-]{5,}", "", blob)
+    blob = re.sub(r"\s+", " ", blob).strip(" ,.-")
+    if len(blob) > 70:
+        blob = blob[-70:].split(" ", 1)[-1]
+    return blob
+
+def parse(html, cur, lot):
+    """Ищем по тексту страницы строки вида «от 1 USD 82.50 84.20 29.12.26 / 08:06»:
+    перед каждой стоит название банка и адрес. Подходит и для таблиц, и для блоков."""
+    text = re.sub(r"\s+", " ", BeautifulSoup(html, "html.parser").get_text(" ", strip=True))
+    pat = re.compile(r"(?:от\s+)?(\d[\d ]*?)(?:\s*-\s*\d[\d ]*?)?\s+" + cur +
+                     r"\s+(\d+[.,]\d+)\s+(\d+[.,]\d+)\s+\d{2}\.\d{2}\.\d{2}\s*/\s*(\d{1,2}:\d{2})")
+    banks, prev = [], 0
+    for m in pat.finditer(text):
+        blob = text[prev:m.start()]
+        prev = m.end()
+        lo = int(m.group(1).replace(" ", ""))
+        sale = float(m.group(3).replace(",", ".")) / lot
+        if len(blob.strip()) < 3 and banks:
+            banks[-1]["lots"].append((lo, sale))
+        else:
+            banks.append({"b": clean_name(blob), "t": m.group(4), "lots": [(lo, sale)]})
     rows = []
-    for tr in soup.find_all("tr"):
-        cells = [c.get_text(" ", strip=True) for c in tr.find_all(["td", "th"])]
-        if len(cells) < 3:
-            continue
-        t = TIME.search(" ".join(cells))
-        nums = [float(n.replace(",", ".")) for c in cells if not TIME.search(c) for n in NUM.findall(c)]
-        names = [c for c in cells if re.search(r"[А-Яа-яA-Za-z]{3,}", c)]
-        if len(nums) < 2 or not t or not names:
-            continue
-        rows.append({"b": names[0], "a": names[1] if len(names) > 1 else "", "r": round(nums[1] / lot, 4), "t": t.group(0)})
+    for x in banks:
+        small = [s for lo, s in x["lots"] if lo <= 1000] or [s for _, s in x["lots"]]
+        if x["b"]:
+            rows.append({"b": x["b"], "a": "Иркутск", "r": round(min(small), 4), "t": x["t"]})
     if rows:
         med = statistics.median(x["r"] for x in rows)
         rows = [x for x in rows if 0.7 * med <= x["r"] <= 1.3 * med]
@@ -95,7 +114,7 @@ def main():
             html = resp.content.decode("koi8-r", errors="replace")
             if "--debug" in sys.argv:
                 (ROOT / "collector" / f"debug_{cur}.html").write_text(html, encoding="utf-8")
-            rows = parse(html, src["lot"])
+            rows = parse(html, cur, src["lot"])
             if len(rows) < 2:
                 raise ValueError("таблица не распознана")
             data["home"][cur] = {"sale": rows[0]["r"]}
