@@ -2,7 +2,9 @@ import json, re, sys, datetime, statistics, pathlib
 import requests
 from bs4 import BeautifulSoup
 
-OUT = pathlib.Path(__file__).resolve().parent.parent / "data" / "rates.json"
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+OUT = ROOT / "data" / "rates.json"
+UA = {"User-Agent": "Mozilla/5.0 (rates-collector)"}
 # Чтобы добавить EUR и CNY: откройте страницу валюты на sia.ru и вставьте ссылку сюда.
 # lot: во сколько единиц котируется курс (юань у СИА указан за 10).
 SOURCES = {
@@ -11,6 +13,15 @@ SOURCES = {
     # "EUR": {"url": "", "lot": 1},
     # "CNY": {"url": "", "lot": 10},
 }
+# --- Таиланд: обменники ---------------------------------------------------
+# «Buying Rate» на их сайтах = сколько бат обменник даёт вам за 1 единицу валюты.
+THAI_SOURCES = {
+    "SuperRich Thailand": "https://www.superrichthailand.com/exchange-rate",
+    # Другие обменники (SuperRich 1965, Twelve Victory, Vasu) добавляйте сюда, когда
+    # проверите, что у них такая же таблица: валюта, номинал, покупка, продажа.
+}
+THAI_RANGE = {"USD": (25, 45), "EUR": (30, 55)}  # допустимый курс, для проверки на мусор
+
 NUM = re.compile(r"\d+[.,]\d+")
 TIME = re.compile(r"\b\d{1,2}:\d{2}\b")
 
@@ -32,15 +43,58 @@ def parse(html, lot):
         rows = [x for x in rows if 0.7 * med <= x["r"] <= 1.3 * med]
     return sorted(rows, key=lambda x: x["r"])
 
+def parse_thai(html):
+    soup = BeautifulSoup(html, "html.parser")
+    rows = {}
+    for tr in soup.find_all("tr"):
+        cells = [c.get_text(" ", strip=True) for c in tr.find_all(["td", "th"])]
+        if len(cells) < 4:
+            continue
+        m = re.match(r"([A-Z]{3})\b", cells[0])
+        if not m or m.group(1) not in THAI_RANGE:
+            continue
+        try:
+            buy = float(cells[2].replace(",", ""))
+        except ValueError:
+            continue
+        rows.setdefault(m.group(1), []).append((cells[1].replace(" ", ""), buy))
+    # для USD берём купюры по 100, для остальных первую (самую крупную) строку
+    return {cur: next((b for d, b in r if d.startswith("100") or d.startswith("500-100")), r[0][1]) for cur, r in rows.items()}
+
+def collect_thai(data):
+    detail, failed = {}, 0
+    for name, url in THAI_SOURCES.items():
+        try:
+            resp = requests.get(url, headers=UA, timeout=30)
+            resp.raise_for_status()
+            if "--debug" in sys.argv:
+                (ROOT / "collector" / "debug_thai.html").write_text(resp.text, encoding="utf-8")
+            rates = parse_thai(resp.text)
+            found = 0
+            for cur, (lo, hi) in THAI_RANGE.items():
+                v = rates.get(cur)
+                if v and lo <= v <= hi:
+                    detail.setdefault(cur, []).append({"name": name, "rate": v})
+                    found += 1
+            if not found:
+                raise ValueError("курсы не распознаны")
+        except Exception as e:
+            print(f"{name}: ошибка {e}", file=sys.stderr)
+            failed += 1
+    if detail:
+        data.setdefault("abroad", {})["THB"] = {c: max(x["rate"] for x in l) for c, l in detail.items()}
+        data.setdefault("abroad_detail", {})["THB"] = detail
+    return bool(detail), failed
+
 def main():
     data = json.loads(OUT.read_text(encoding="utf-8"))
     ok = failed = 0
     for cur, src in SOURCES.items():
         try:
-            resp = requests.get(src["url"], headers={"User-Agent": "Mozilla/5.0 (rates-collector)"}, timeout=30)
+            resp = requests.get(src["url"], headers=UA, timeout=30)
             html = resp.content.decode("koi8-r", errors="replace")
             if "--debug" in sys.argv:
-                (OUT.parent.parent / f"collector/debug_{cur}.html").write_text(html, encoding="utf-8")
+                (ROOT / "collector" / f"debug_{cur}.html").write_text(html, encoding="utf-8")
             rows = parse(html, src["lot"])
             if len(rows) < 2:
                 raise ValueError("таблица не распознана")
@@ -50,6 +104,9 @@ def main():
         except Exception as e:
             print(f"{cur}: ошибка {e}", file=sys.stderr)
             failed += 1
+    t_ok, t_failed = collect_thai(data)
+    failed += t_failed
+    ok += 1 if t_ok else 0
     if ok:
         data["updated"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         OUT.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
