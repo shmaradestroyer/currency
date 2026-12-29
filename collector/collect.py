@@ -1,4 +1,4 @@
-import json, re, sys, datetime, statistics, pathlib
+import time, json, re, sys, datetime, statistics, pathlib
 import requests
 from bs4 import BeautifulSoup
 
@@ -21,6 +21,48 @@ THAI_SOURCES = {
     # проверите, что у них такая же таблица: валюта, номинал, покупка, продажа.
 }
 THAI_RANGE = {"USD": (25, 45), "EUR": (30, 55)}  # допустимый курс, для проверки на мусор
+
+GEO = ROOT / "data" / "geo.json"   # координаты банков; можно править руками
+NOM = "https://nominatim.openstreetmap.org/search"
+BUDGET = [40]                        # не более 40 запросов к геокодеру за запуск
+
+def geocode(q):
+    r = requests.get(NOM, params={"q": q + ", Иркутск", "format": "json", "limit": 1,
+                                  "viewbox": "103.9,52.5,104.7,52.1", "bounded": 1},
+                     headers={"User-Agent": "currency-rates-site (github.com/shmaradestroyer/currency)"}, timeout=20)
+    r.raise_for_status()
+    j = r.json()
+    return [float(j[0]["lat"]), float(j[0]["lon"])] if j else None
+
+def geo_attach(rows):
+    try:
+        cache = json.loads(GEO.read_text(encoding="utf-8"))
+    except Exception:
+        cache = {}
+    out = []
+    for x in rows:
+        key = x["b"]
+        if key not in cache and BUDGET[0] > 0:
+            words, pos = key.split(), None
+            for i in range(min(3, len(words))):   # если с названием банка не нашлось, пробуем без первых слов
+                if BUDGET[0] <= 0:
+                    break
+                BUDGET[0] -= 1
+                time.sleep(1.1)
+                try:
+                    pos = geocode(" ".join(words[i:]))
+                except Exception:
+                    pos = False
+                    break
+                if pos:
+                    break
+            if pos is not False:
+                cache[key] = pos                 # None = адрес не нашёлся
+        p = cache.get(key)
+        if p:
+            out.append({**x, "lat": p[0], "lon": p[1]})
+    GEO.write_text(json.dumps(cache, ensure_ascii=False, indent=1), encoding="utf-8")
+    return out
 
 NUM = re.compile(r"\d+[.,]\d+")
 TIME = re.compile(r"\b\d{1,2}:\d{2}\b")
@@ -124,6 +166,10 @@ def main():
                 raise ValueError("таблица не распознана")
             data["home"][cur] = {"sale": rows[0]["r"]}
             data["places"][cur] = rows[:5]
+            try:
+                data.setdefault("map", {})[cur] = geo_attach(rows)
+            except Exception as e:
+                print(f"{cur}: карта не обновлена: {e}", file=sys.stderr)
             ok += 1
         except Exception as e:
             print(f"{cur}: ошибка {e}", file=sys.stderr)
